@@ -29,6 +29,8 @@ public final class SkyScapeWallpaperService extends WallpaperService {
     final Handler handler=new Handler(Looper.getMainLooper());
     final Runnable update=()->drawScene();
     boolean visible=false;
+    private int batteryPercent=-1;
+    private long lastBattery=0;
     final SharedPreferences.OnSharedPreferenceChangeListener listener=(sp,key)->{
       if(visible)handler.post(()->{handler.removeCallbacks(update);drawScene();});
     };
@@ -42,7 +44,19 @@ public final class SkyScapeWallpaperService extends WallpaperService {
       Canvas c=null;
       try{
         c=getSurfaceHolder().lockCanvas();
-        if(c!=null)render(c,c.getWidth(),c.getHeight(),prefs,SystemClock.uptimeMillis());
+        if(c!=null){
+          long now=SystemClock.uptimeMillis();
+          if(prefs.getBoolean("showBattery",false) && (batteryPercent<0 || now-lastBattery>60000)){
+            lastBattery=now;
+            Intent info=SkyScapeWallpaperService.this.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if(info!=null){
+              int value=info.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
+              int total=info.getIntExtra(BatteryManager.EXTRA_SCALE,100);
+              if(value>=0 && total>0)batteryPercent=Math.round(value*100f/total);
+            }
+          }
+          render(c,c.getWidth(),c.getHeight(),prefs,now,batteryPercent);
+        }
       }catch(Exception ignore){}finally{
         if(c!=null){try{getSurfaceHolder().unlockCanvasAndPost(c);}catch(Exception ignore){}}
       }
@@ -72,6 +86,9 @@ public final class SkyScapeWallpaperService extends WallpaperService {
     p.setColor(0xff3c3f44);c.drawRect(-2,-10,2,6,p);c.restore();
   }
   public static void render(Canvas c,int width,int height,SharedPreferences prefs,long millis){
+    render(c,width,height,prefs,millis,-1);
+  }
+  public static void render(Canvas c,int width,int height,SharedPreferences prefs,long millis,int batteryPercent){
     if(width<=0||height<=0)return;
     c.save();c.scale(width/400f,height/800f);
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -199,10 +216,8 @@ public final class SkyScapeWallpaperService extends WallpaperService {
       p.clearShadowLayer();
       if(prefs.getBoolean("showSeconds",false))text(c,p,new SimpleDateFormat("ss",Locale.US).format(new Date())+" SEC",200,y+29,13,col,Typeface.MONOSPACE);
       text(c,p,"S K Y S C A P E",200,y+51,11,col,Typeface.DEFAULT_BOLD);
-      if(prefs.getBoolean("showBattery",false)){
-        Intent battery=null;
-        // The service does not need a runtime permission; the editor shows battery percent from a sticky broadcast.
-        // Battery is rendered in the live wallpaper by system-level polling only if the app later enables the receiver.
+      if(prefs.getBoolean("showBattery",false)&&batteryPercent>=0){
+        text(c,p,"BATTERY  "+batteryPercent+"%",200,780,13,col,Typeface.DEFAULT_BOLD);
       }
     }
     c.restore();
