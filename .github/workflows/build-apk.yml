@@ -26,8 +26,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            if gradle :app:assembleDebug --no-daemon --max-workers=2; then
+              exit 0
+            fi
+            echo "Gradle attempt $attempt failed; retrying after a cooldown"
+            sleep 30
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: SkyScape-Android-APK
