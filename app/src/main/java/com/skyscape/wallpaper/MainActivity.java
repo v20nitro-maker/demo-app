@@ -43,7 +43,7 @@ public final class MainActivity extends Activity {
         preview=new View(this){
             @Override protected void onDraw(Canvas c) {
                 super.onDraw(c);
-                SkyScapeWallpaperService.render(c,getWidth(),getHeight(),prefs,SystemClock.uptimeMillis());
+                SkyScapeWallpaperService.render(c,getWidth(),getHeight(),prefs,SystemClock.uptimeMillis(),batteryPercent());
                 postInvalidateDelayed(230);
             }
         };
@@ -132,6 +132,12 @@ public final class MainActivity extends Activity {
             prefs.edit().putBoolean(key,checked).apply();preview.invalidate();
         });
         layout.addView(box);
+    }
+    private int batteryPercent(){
+        try{
+            android.os.BatteryManager manager=(android.os.BatteryManager)getSystemService(BATTERY_SERVICE);
+            return manager==null?-1:manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        }catch(Exception ignored){return -1;}
     }
     private void applyWallpaper(){
         Intent intent=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
